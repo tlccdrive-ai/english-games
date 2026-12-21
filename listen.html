@@ -104,5 +104,33 @@ $('back').onclick=()=>a.currentTime=Math.max(0,a.currentTime-10);
 $('replay').onclick=()=>{a.currentTime=0;start()};
 $('seek').oninput=e=>{a.currentTime=Number(e.target.value);progress()};
 for(const speed of [.75,1,1.25,1.5]){const b=document.createElement('button');b.textContent=speed+'×';b.setAttribute('aria-pressed',speed===1);b.onclick=()=>{a.defaultPlaybackRate=a.playbackRate=speed;for(const x of $('rates').children)x.setAttribute('aria-pressed',x===b)};$('rates').append(b)}
-if(match)load(audioBase+key+'.mp3',key+'.mp3');
+async function openLesson(){
+  if(!match)return;
+  if(!first){
+    try{
+      const response=await fetch(audioBase+key+'.json');
+      if(!response.ok)throw Error();
+      const lesson=await response.json();
+      $('title').textContent=lesson.title;
+      document.title=lesson.title+' | TLCC Listening';
+      $('prompt').textContent=lesson.prompt;
+      const box=$('script');
+      box.replaceChildren(box.querySelector('summary'));
+      for(const line of lesson.transcript.split(/\r?\n/)){
+        if(!line.trim())continue;
+        const p=document.createElement('p');
+        const speaker=/^([^:]{1,32}):\s*/.exec(line);
+        if(speaker){
+          const b=document.createElement('b');
+          b.textContent=speaker[1]+' ';
+          p.append(b,line.slice(speaker[0].length));
+        }else p.textContent=line;
+        box.append(p);
+      }
+      box.hidden=!lesson.transcript.trim();
+    }catch{a.onerror();return}
+  }
+  load(audioBase+key+'.mp3',key+'.mp3');
+}
+openLesson();
 </script></html>
