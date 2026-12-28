@@ -90,7 +90,7 @@ const nums=['zero','one','two','three','four']
 function round(){
  const n=pick([2,3]),m=pick([1,2]),o=pick([1,2]),items=shuffle([[18,'printer'],[21,'telephone'],[12,'lamp']])
  const [a,b,c]=items
- const scene='<svg role="img" aria-label="Office scene" viewBox="0 0 720 370">'+r(0,0,720,370,'#def0fa')+r(0,230,720,140,'#ecd3af')+r(0,220,720,12,white)+rep(5,i=>r(0,248+i*29,720,2,'#dfc097'))+r(218,13,282,106,white)+r(225,20,268,92,'#9edff9')+cir(452,45,15,'#ffdb75')+rep(8,i=>r(227+33*i,109-(i*17%38+22),30,i*17%38+22,'#76b8d4',0))+r(356,20,6,92,white)+icon(2,53,10,142)+icon(17,530,8,150)+[95,374].map((x,i)=>icon(3,x,145,250)+icon(13,x+19,123,92)+icon([a,b][i][0],x+126,125,89)).join('')+icon(23,-29,128,160)+(m===2?icon(23,590,128,160):'')+rep(n,i=>icon(1,[-2,478,239][i],201,247))+rep(o,i=>icon(22,[141,425][i],269,138))+'</svg>'
+ const scene='<svg role="img" aria-label="Office scene" viewBox="0 0 720 370">'+r(0,0,720,370,'#def0fa')+r(0,230,720,140,'#ecd3af')+r(0,220,720,12,white)+rep(5,i=>r(0,248+i*29,720,2,'#dfc097'))+r(218,13,282,106,white)+r(225,20,268,92,'#9edff9')+cir(452,45,15,'#ffdb75')+rep(8,i=>r(227+33*i,109-(i*17%38+22),30,i*17%38+22,'#76b8d4',0))+r(356,20,6,92,white)+icon(2,53,10,142)+icon(17,530,8,150)+[95,374].map((x,i)=>icon(3,x,145,250)+icon(13,x+19,138,92)+icon([a,b][i][0],x+126,139,89)).join('')+icon(23,-29,128,160)+(m===2?icon(23,590,128,160):'')+rep(n,i=>icon(1,[-2,478,239][i],201,247))+rep(o,i=>icon(22,[141,425][i],269,138))+'</svg>'
  const qs=[]
  const add=(text,ans,opts,hint)=>qs.push({scene,text,ans,opts:shuffle(opts),hint})
  const statements=['There is','There are','There isn’t','There aren’t']
