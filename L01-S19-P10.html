@@ -46,7 +46,7 @@ a{color:inherit}#results{text-align:center;padding:32px;max-width:520px;margin:a
 <footer><a href="./">← All activities</a>Level 1 · Session 19</footer>
 <script>
 const $=id=>document.getElementById(id), names='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ')
-function number(n){return names[n]||['','','twenty','thirty','forty','fifty'][Math.floor(n/10)]+(n%10?' '+names[n%10]:'')}
+function number(n){return names[n]||['','','twenty','thirty','forty','fifty'][Math.floor(n/10)]+(n%10?'-'+names[n%10]:'')}
 function time(t){
  const h=Math.floor(t/12)||12,m=t%12*5,H=number(h),N=number(h%12+1),a=m>30?N:H,b=m>30?H:N,d=Math.min(m,60-m),unit=d===15?'quarter':d===30?'half':number(d),link=m>30?'to':'past'
  const phrase=m?unit+' '+link+' '+a:H+" o'clock",digits=h+':'+String(m).padStart(2,'0')
