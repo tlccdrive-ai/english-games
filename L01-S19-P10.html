@@ -28,7 +28,7 @@ a{color:inherit}#results{text-align:center;padding:32px;max-width:520px;margin:a
 @media(max-width:680px){header,footer{font-size:12px;padding:9px 0}.hero{padding:8px}h1{font-size:25px}nav{margin-top:12px;width:95%}nav button{padding:5px;font-size:14px}section{grid-template-columns:1fr;gap:14px;padding:12px 5% 20px}svg{width:min(32vh,78vw)}figcaption{margin-top:6px;font-size:12px}p{margin-bottom:10px}.row{margin-bottom:5px}#choices button{font-size:15px;min-height:43px;padding:6px 10px}}
 </style>
 <main><div class="hero"><small>A1.1 · SLIDE 10</small><h1>Telling the Time</h1></div>
-<nav aria-label="Practice mode"><button aria-pressed="true">Speak</button><button aria-pressed="false">Write</button><button aria-pressed="false">Multiple choice</button></nav>
+<nav aria-label="Practice mode"><button aria-pressed="true">Speak</button><button aria-pressed="false">Multiple choice</button><button aria-pressed="false">Write</button></nav>
 <section id="game">
 <figure><svg viewBox="-205 -205 410 410" role="img" aria-label="Analogue clock" id="clock">
 <circle r="199" fill="#10284c"/><circle r="189" fill="white"/><g id="face"></g>
@@ -79,7 +79,8 @@ for(let i=0;i<60;i++){
  if(major)face+='<text x="'+140*Math.sin(r)+'" y="'+(-140*Math.cos(r)+11)+'" text-anchor="middle" font-size="33" font-weight="700" fill="#10284c">'+(i/5||12)+'</text>'
 }
 $('face').innerHTML=face
-const tabs=[...document.querySelectorAll('nav button')]
+const [speakTab,choiceTab,writeTab]=document.querySelectorAll('nav button')
+const tabs=[speakTab,writeTab,choiceTab]
 let mode=0,t=-1,queue=[],index,errors,done,bag=[]
 function show(v){
  t=v;done=false
@@ -149,4 +150,5 @@ $('write').onsubmit=e=>{e.preventDefault();check($('answer').value)}
 tabs.forEach((btn,i)=>btn.onclick=()=>{if(mode!==i)start(i)})
 start(0)
 </script></body></html>
+
 
