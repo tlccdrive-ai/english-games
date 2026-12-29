@@ -118,11 +118,11 @@ function hint(q,s){
 let picked=[],pool=[]
 function draw(){
  $('line').replaceChildren();$('bank').replaceChildren()
- if(!picked.length)$('line').textContent='Your sentence'
+ if(!picked.length)$('line').textContent=list[index].kind>=2?'Your question':'Your sentence'
  function add(id,i,active){
  const button=document.createElement('button');button.type='button'
  button.textContent=active&&!$('line').children.length?cap(pool[i]):pool[i]
- button.setAttribute('aria-label',(active?'Remove ':'Add ')+pool[i])
+ button.setAttribute('aria-label',(active?'Remove ':'Add ')+(pool[i]==='?'?'question mark':pool[i]))
  button.onclick=()=>{if(active)picked=picked.filter(p=>p!==i);else picked.push(i);draw()}
  $(id).append(button)
  }
@@ -138,9 +138,9 @@ function show(){
  $('prompt').textContent=q.cue
  $('tiles').hidden=typing;$('answer').hidden=!typing;$('entry').hidden=false
  $('answer').value=''
- $('tip').textContent=typing?'Type the full '+(q.kind>=2?'question.':'sentence.'):'Tap the tiles in order. Tap a chosen tile to remove it.'
+ $('tip').textContent=typing?'Type the full '+(q.kind>=2?'question.':'sentence.'):q.kind>=2?'Build the question. Finish with the ? tile.':'Tap the tiles in order. Tap a chosen tile to remove it.'
  picked=[];pool=shuffle(q.parts)
- if(pool.join(' ')===q.parts.join(' '))pool.reverse()
+ if(pool.join(' ')===q.parts.join(' '))pool.reverse();if(!typing&&q.kind>=2)pool.push('?')
  if(!typing)draw()
  if(index)(typing?$('answer'):$('prompt')).focus()
 }
@@ -149,7 +149,7 @@ function message(s,warn=false){$('feedback').textContent=s;$('feedback').classNa
 function check(s){
  if(locked)return
  const q=list[index]
- if(!norm(s)){message('Add your answer first.',true);return}
+ if(!typing&&q.kind>=2){const mark=picked.indexOf(pool.indexOf('?'));if(mark>=0&&mark!==pool.length-1){message('Put the question mark at the end. Tap it to remove it, then add it last.',true);return}if(mark<0&&picked.length===pool.length-1){message('Add the question mark at the end.',true);return}s=s.replace(/ +[?]$/,'?')}if(!norm(s)){message('Add your answer first.',true);return}
  if(!typing&&picked.length!==pool.length){message('Use all the tiles.',true);return}
  const ok=norm(s)===norm(q.ans)
  if(!ok&&++tries<2){message('Try again. '+hint(q,s),true);if(typing)$('answer').focus();else{picked=[];draw()}return}
