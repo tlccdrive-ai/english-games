@@ -11,7 +11,17 @@ export default {
       res.headers.set("Cache-Control","no-store");
       return res;
     }
-    if(url.pathname==="/")return homepage(request,env);
+    if (request.method === 'GET' && (url.pathname === '/' || url.pathname === '/listen' || /^\/L\d\d-S\d\d-[PE]\d\d(?:\.html)?$/.test(url.pathname))) {
+      const page = url.pathname === '/' ? await homepage(request,env) : await env.ASSETS.fetch(request);
+      if (page.status !== 200 || !page.headers.get('Content-Type')?.includes('text/html')) return page;
+      const localized = new HTMLRewriter().on('head', {
+        element(head) {head.append('<script defer src="/student-language.js"></script>', {html:true});}
+      }).transform(page);
+      localized.headers.delete('ETag');
+      localized.headers.set('Cache-Control','no-cache');
+      return localized;
+    }
+    if(url.pathname==='/')return homepage(request,env);
     if(url.pathname.startsWith("/api/")){
       try{return await api(request,env,url.pathname.slice(5))}
       catch(e){return e instanceof Response?e:reply({error:"Could not complete the request. Please try again."},500)}
