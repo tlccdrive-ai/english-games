@@ -14,8 +14,10 @@ export default {
     if (request.method === 'GET' && (url.pathname === '/' || url.pathname === '/listen' || /^\/L\d\d-S\d\d-[PE]\d\d(?:\.html)?$/.test(url.pathname))) {
       const page = url.pathname === '/' ? await homepage(request,env) : await env.ASSETS.fetch(request);
       if (page.status !== 200 || !page.headers.get('Content-Type')?.includes('text/html')) return page;
-      const localized = new HTMLRewriter().on('head', {
-        element(head) {head.append('<script defer src="/student-language.js"></script>', {html:true});}
+      let added = false;
+      const localized = new HTMLRewriter().on('title', {
+        // Several standalone exercises omit the optional head tag.
+        element(title) {if (added) return; added = true; title.before('<script defer src="/student-language.js"></script>', {html:true});}
       }).transform(page);
       localized.headers.delete('ETag');
       localized.headers.set('Cache-Control','no-cache');
