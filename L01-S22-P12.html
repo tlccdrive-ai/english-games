@@ -123,14 +123,16 @@ function finish(){
  $('review').replaceChildren()
  for(const q of list){
  const li=document.createElement('li'),img=document.createElement('img')
- img.src=photos[q.i];img.alt=scenes[q.i][0];li.append(img,q.c+'°C · It’s '+temps[q.t]+' and '+types[q.i]+'.');$('review').append(li)
+ img.src=photos[q.i];img.alt=scenes[q.i][0];li.append(img,q.c+'°C · It’s '+temps[q.t]+' and '+types[q.answer ?? q.i]+'.');$('review').append(li)
  }
  $('retry').hidden=!miss.length;$('total').focus()
 }
 $('action').onclick=()=>{
  if(done){if(++index===list.length)finish();else show();return}
  if(mode&&picks.includes(-1))return
- const q=list[index],correct=[q.t,q.i],bad=correct.map((v,k)=>mode&&picks[k]!==v)
+ const q=list[index]
+ q.answer=mode&&q.i===3&&picks[1]===0?0:q.i
+ const correct=[q.t,q.answer],bad=correct.map((v,k)=>mode&&picks[k]!==v)
  done=true;$('bar').value=index+1
  if(bad.some(Boolean))miss.push(q)
  ;['temp','type'].forEach((id,k)=>Array.from($(id).children).forEach((b,n)=>{
@@ -141,6 +143,7 @@ $('action').onclick=()=>{
  $('say').textContent='It’s '+(q.c<0?'minus '+Math.abs(q.c):q.c)+' degrees Celsius.'
  $('info').className=bad.some(Boolean)?'retry':'good'
  $('info').textContent=bad.some(Boolean)?[bad[0]?q.c+'°C is '+temps[q.t]+'.':'',bad[1]?scenes[q.i][1]:'','Say the corrected sentence aloud.'].filter(Boolean).join(' '):(mode?'Correct! ':'')+scenes[q.i][2]
+ if(q.i===3)$('info').textContent=(mode&&!bad.some(Boolean)?'Correct! ':bad.some(Boolean)?$('info').textContent+' ':'')+'Both “windy” and “cloudy” describe this picture.'
  $('action').textContent=index+1===list.length?'See review':'Next picture →'
 }
 $('restart').onclick=$('again').onclick=fresh
