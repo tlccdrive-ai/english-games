@@ -179,7 +179,7 @@ async function api(req,env,path){
       const result=await env.AI.run("@cf/openai/whisper-large-v3-turbo",{audio:btoa(s),language:"en"});
       if(result.text?.trim())return reply({text:result.text.trim()});
     }catch{}
-    fail("No automatic transcript. Retry, type one or leave it blank.",502);
+    fail("Transcription failed. Retry, enter the transcript manually, or save a draft.",502);
   }
   const [action,id,extra]=path.split("/");
   if(!/^L\d\d-S\d\d-[AE]\d\d$/.test(id)||extra)fail("Unknown resource.",404);
@@ -210,6 +210,7 @@ async function api(req,env,path){
     item.titleEs=form.has('titleEs')?val('titleEs'):(draft?.titleEs||'');
     item.promptEs=form.has('promptEs')?val('promptEs'):(draft?.promptEs||'');
     if(item.titleEs.length>120||item.promptEs.length>500)fail('Check the Spanish text lengths.');
+    if(action==='publish'&&!item.transcript)fail('A transcript is required. Transcribe again, enter the text or save a draft.');
     upload=form.get("file");
     if(upload?.size){
       const bytes=await mp3(upload);
