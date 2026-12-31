@@ -49,18 +49,19 @@ export default {
     if (!env.AUDIO) return new Response(null,{status:503});
     const [,id,ext]=match;
     const legacy=id==="L01-S04-A01";
-    if(legacy && ext==="json") return missing();
+    
     let published;
-    if(!legacy&&env.DB){
+    if(env.DB){
       try{
         const row=await env.DB.prepare("SELECT live FROM resources WHERE id=?").bind(id).first();
         if(row&&!row.live)return missing();
         if(row)published=JSON.parse(row.live);
       }catch{}
     }
+    if(legacy && !published && ext==="json") return missing();
     if(published&&ext==="json"){
-      const {title,prompt,transcript}=published;
-      return new Response(request.method==="HEAD"?null:JSON.stringify({id,title,prompt,transcript}),{headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
+      const {title,prompt,transcript,slide,bookPage,titleEs,promptEs}=published;
+      return new Response(request.method==="HEAD"?null:JSON.stringify({id,title,prompt,transcript,slide,bookPage,titleEs,promptEs}),{headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
     }
     const key=published?.file||id+(legacy?".mp3":".tlcc");
     const base=(legacy||published)?0:headerSize;
@@ -114,6 +115,8 @@ async function setup(db){
     db.prepare("CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY,staff TEXT,expires INTEGER)"),
     db.prepare("CREATE TABLE IF NOT EXISTS resources (id TEXT PRIMARY KEY,draft TEXT,live TEXT,rev INTEGER,updated INTEGER)")
   ]);
+  const original=JSON.stringify({"level":1,"session":4,"type":"A","programme":"General English","minimumLevel":1,"access":"public","title":"Jack and Emma","titleEs":"Jack y Emma","prompt":"Listen to Jack and Emma. Where does Emma live? What about Paul?","promptEs":"Escucha a Jack y a Emma. ¿Dónde vive Emma? ¿Y Paul?","transcript":"Jack: Hello, my name’s Jack Thompson.\nEmma: Nice to meet you, Jack. I’m Emma Harris, and this is my brother Paul.\nJack: Nice to meet you too, Emma. Where are you from?\nEmma: We’re from Manchester, but I live here in London.\nJack: Does your brother live here too?\nEmma: No, he doesn’t. He lives in Manchester.","slide":4,"bookPage":null,"file":"L01-S04-A01.mp3","featured":true});
+  await db.prepare('INSERT OR IGNORE INTO resources VALUES(?,?,?,1,?)').bind('L01-S04-A01',original,original,Date.now()).run();
   await db.prepare("INSERT OR IGNORE INTO staff VALUES('owner','Owner',?,?)").bind(await digest(key),key).run();
 }
 async function api(req,env,path){
@@ -137,6 +140,7 @@ async function api(req,env,path){
     if(!/^[a-f0-9]{64}$/.test(key))fail("Check your staff key.",401);
     const user=await q("SELECT id FROM staff WHERE hash=?",await digest(key)).first();
     if(!user)fail("Check your staff key.",401);
+
     const token=randomKey();
     await db.batch([q("DELETE FROM sessions WHERE expires<=?",Date.now()),q("UPDATE staff SET activation=NULL WHERE id=? AND activation IS NOT NULL",user.id),
       q("INSERT INTO sessions VALUES(?,?,?)",await digest(token),user.id,Date.now()+28800000)]);
@@ -164,7 +168,7 @@ async function api(req,env,path){
     return reply({key});
   }
   if(path==="list"&&!post){
-    const rows=(await q("SELECT id,rev,json_extract(draft,'$.title') title,live IS NOT NULL published,live IS NOT draft changed,json_extract(live,'$.featured') featured FROM resources ORDER BY updated DESC").all()).results;
+    const rows=(await q("SELECT id,rev,json_extract(draft,'$.slide') slide,json_extract(draft,'$.bookPage') bookPage,json_extract(draft,'$.title') title,live IS NOT NULL published,live IS NOT draft changed,json_extract(live,'$.featured') featured FROM resources ORDER BY updated DESC").all()).results;
     return reply({name:user.name,rows,team:owner?(await q("SELECT id,name FROM staff WHERE id!='owner'").all()).results:null});
   }
   if(path==="transcribe"&&post){
@@ -198,6 +202,14 @@ async function api(req,env,path){
   if(!item.title||item.title.length>120||item.prompt.length>500||item.transcript.length>25000)fail("Check the title, instructions and transcript lengths.");
   let upload;
   if(type==="A"){
+    for(const field of ['slide','bookPage']){
+      const raw=val(field);
+      if(raw && !/^[1-9]\d{0,3}$/.test(raw))fail('Use a slide or page number between 1 and 9999.');
+      item[field]=form.has(field)?(Number(raw)||null):(draft?.[field]??null);
+    }
+    item.titleEs=form.has('titleEs')?val('titleEs'):(draft?.titleEs||'');
+    item.promptEs=form.has('promptEs')?val('promptEs'):(draft?.promptEs||'');
+    if(item.titleEs.length>120||item.promptEs.length>500)fail('Check the Spanish text lengths.');
     upload=form.get("file");
     if(upload?.size){
       const bytes=await mp3(upload);
@@ -241,18 +253,29 @@ async function homepage(req,env){
   const page=await env.ASSETS.fetch(req);
   if(!env.DB||req.method!=="GET"||!page.ok)return page;
   try{
-    const rows=(await env.DB.prepare("SELECT id,json_extract(live,'$.title') title,json_extract(live,'$.prompt') prompt FROM resources WHERE json_extract(live,'$.featured')=1 ORDER BY id").all()).results;
+    const rows=(await env.DB.prepare("SELECT id,live FROM resources WHERE json_extract(live,'$.featured')=1 OR (id='L01-S04-A01' AND live IS NOT NULL) ORDER BY id").all()).results;
     if(!rows.length)return page;
     const esc=s=>s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
     const groups=new Map();
-    for(const {id,title,prompt} of rows){
+    const dual=(en,es)=>es?'<span class="ref-en">'+esc(en)+'</span><span class="ref-es">'+esc(es)+'</span>':esc(en);
+    for(const {id,live} of rows){
+      const {title,prompt,titleEs,promptEs,slide,bookPage,featured}=JSON.parse(live);
+      if(!featured)continue;
+      const refs=[slide&&dual('Slide '+slide,'Diapositiva '+slide),bookPage&&dual('Book p. '+bookPage,'Libro pág. '+bookPage)].filter(Boolean).join(' · ');
       const level=+id.slice(1,3),audio=id[8]==="A";
-      groups.set(level,(groups.get(level)||"")+'<article class="card"><div class="art" aria-hidden="true"><span>'+(audio?'🎧':'📝')+'</span><span>💬</span></div><div class="card-body"><span class="pill">SESSION '+Number(id.slice(5,7))+' · '+(audio?'LISTENING':'EXERCISE')+'</span><h3>'+esc(title)+'</h3><p>'+esc(prompt)+'</p><a class="button" href="'+(audio?'/listen?audio=':'/exercise?id=')+id+'">▶ '+(audio?'Listen now':'Play activity')+'</a></div></article>');
+      groups.set(level,(groups.get(level)||"")+'<article class="card"><div class="art" aria-hidden="true"><span>'+(audio?'🎧':'📝')+'</span><span>💬</span></div><div class="card-body"><span class="pill">SESSION '+Number(id.slice(5,7))+' · '+(audio?'LISTENING':'EXERCISE')+'</span>'+(refs?'<div class="audio-ref">'+refs+'</div>':'')+'<h3>'+dual(title,titleEs)+'</h3><p>'+dual(prompt,promptEs)+'</p><a class="button" href="'+(audio?'/listen?audio=':'/exercise?id=')+id+'">▶ '+(audio?'Listen now':'Play activity')+'</a></div></article>');
     }
     let html="";
     for(const [level,cards] of groups)if(level!==1)html+='<div class="heading"><h2>Level '+level+'</h2></div><div class="grid">'+cards+'</div>';
-    const response=new HTMLRewriter().on(".grid",{element(el){el.append(groups.get(1)||"",{html:true});el.after(html,{html:true})}})
-      .on(".count",{element(el){el.setInnerContent((3+rows.filter(r=>r.id.startsWith("L01")).length)+" activities available")}}).transform(page);
+    let source=page;
+    if(rows.some(r=>r.id==='L01-S04-A01')){
+      // The original static card is replaced only once its published record exists.
+      const html=(await page.clone().text()).replace(/<article class="card">(?:(?!<\/article>)[\s\S])*?listen\?audio=L01-S04-A01"[\s\S]*?<\/article>/,'');
+      const headers=new Headers(page.headers);headers.delete('Content-Length');headers.delete('Content-Encoding');
+      source=new Response(html,{headers});
+    }
+    const response=new HTMLRewriter().on('head',{element(el){el.append('<style>.ref-es,html[lang^=es] .ref-en{display:none}html[lang^=es] .ref-es{display:inline}.audio-ref{margin-top:9px;font-weight:700;color:#23496d;font-size:.93rem}</style>',{html:true})}}).on(".grid",{element(el){el.append(groups.get(1)||"",{html:true});el.after(html,{html:true})}})
+      .on(".count",{element(el){el.setInnerContent((3+rows.filter(r=>r.id.startsWith("L01")).length)+" activities available")}}).transform(source);
     response.headers.delete("ETag");response.headers.set("Cache-Control","no-store");
     return response;
   }catch{return page}
