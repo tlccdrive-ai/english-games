@@ -18,7 +18,14 @@ header img{width:160px;display:block}header>div{padding:12px 0}main{padding:36px
 <label>Level<input id="level" type="number" min="1" max="99" required value="1"></label><label>Session<input id="session" type="number" min="1" max="99" required value="1"></label></div>
 <label>Title<input name="title" id="title" maxlength="120" required></label>
 <label>Student instructions<textarea name="prompt" id="prompt" rows="2" maxlength="500"></textarea></label>
-<div id="listening"><label>MP3 · up to 8 MB<input type="file" id="file" name="file" accept=".mp3,audio/mpeg"></label><audio controls id="player" hidden></audio>
+<div id="listening">
+<div class="cols">
+<label>PowerPoint slide<input name="slide" id="slide" type="number" min="1" max="9999" step="1" placeholder="e.g. 4"></label>
+<label>Student book page<input name="bookPage" id="bookPage" type="number" min="1" max="9999" step="1" placeholder="e.g. 37"></label></div>
+<small>Fill in either or both. Leave a field blank to hide it. Publish to update the tile without changing the student link.</small>
+<label>Spanish title (optional)<input name="titleEs" id="titleEs" maxlength="120" lang="es-MX"></label>
+<label>Spanish instructions (optional)<textarea name="promptEs" id="promptEs" maxlength="500" rows="2" lang="es-MX"></textarea></label>
+<small>For new recordings, L01-S19-P04.mp3 fills in the level, session and slide. You can edit them before saving.</small><label>MP3 · up to 8 MB<input type="file" id="file" name="file" accept=".mp3,audio/mpeg"></label><audio controls id="player" hidden></audio>
 <label><input id="auto" type="checkbox" checked>Automatically transcribe new recordings with Cloudflare AI</label>
 <label>Transcript (optional)<textarea name="transcript" id="transcript" rows="6" maxlength="25000" placeholder="Review names and punctuation before publishing. Leave blank to hide the transcript."></textarea></label>
 <button type="button" id="retry">Transcribe again</button></div>
@@ -58,7 +65,7 @@ function draw(){
  if(!(r.id+' '+r.title).toLowerCase().includes($('search').value.toLowerCase()))continue;
  const row=document.createElement('div'),title=document.createElement('div'),s=document.createElement('small');
  row.className='row';title.textContent=r.title;title.append(document.createElement('br'),s);
- s.textContent=r.id+' · '+(r.published?'Published'+(r.featured?' · Homepage':' · Link only')+(r.changed?' · Draft changes':''):'Draft');
+ s.textContent=r.id+(r.slide?' · Slide '+r.slide:'')+(r.bookPage?' · Book p. '+r.bookPage:'')+' · '+(r.published?'Published'+(r.featured?' · Homepage':' · Link only')+(r.changed?' · Draft changes':''):'Draft');
  row.append(title,btn('Edit',()=>run(async()=>loadEdit(await (await api('edit/'+r.id)).json(),r.published))));
  if(r.published)row.append(btn('Copy Canva link',()=>copy(r.id)));
  box.append(row)
@@ -88,7 +95,7 @@ function edit(r,live){
  $('editing').textContent=r.id||'New resource';$('kind').value=r.type||'A';
  for(const x of ['kind','level','session'])$(x).disabled=!!r.id;
  if(r.id){
- for(const x of ['title','prompt','transcript','level','session'])$(x).value=r[x]||'';
+ for(const x of ['title','prompt','transcript','level','session','slide','bookPage','titleEs','promptEs'])$(x).value=r[x]||'';
  $('featured').checked=r.featured;$('target').value=(r.target||'').slice(1);
  if(live)share(r.id);
  }
@@ -102,10 +109,12 @@ async function transcribe(){
  $('transcript').value=(await (await api('transcribe',data)).json()).text;msg('Transcript ready. Check names, punctuation and speaker changes.');
 }
 $('file').onchange=()=>{const f=$('file').files[0];if(!f)return;if(f.size>8388608){$('file').value='';msg('Choose an MP3 up to 8 MB.');return}
+ const parsed=f.name.match(/^L(\d{2})-S(\d{2})-P(\d{2,4})\.mp3$/i);
+ if(parsed&&!current.id){$('level').value=Number(parsed[1]);$('session').value=Number(parsed[2]);$('slide').value=Number(parsed[3])}
  play(f);$('transcript').value='';if($('auto').checked)run(transcribe)};
 $('retry').onclick=()=>{if(!$('transcript').value||confirm('Replace this transcript?'))run(transcribe)};
 $('entry').oninput=()=>$('preview').hidden=true;
-$('check').onclick=()=>{$('preview').hidden=false;$('pt').textContent=$('title').value;$('pp').textContent=$('prompt').value;$('ps').textContent=$('kind').value==='A'?$('transcript').value:$('target').value;$('preview').scrollIntoView({block:'nearest'})};
+$('check').onclick=()=>{$('preview').hidden=false;$('pt').textContent=$('title').value+($('kind').value==='A'?($('slide').value?' · Slide '+$('slide').value:'')+($('bookPage').value?' · Book p. '+$('bookPage').value:''):'');$('pp').textContent=$('prompt').value;$('ps').textContent=$('kind').value==='A'?$('transcript').value:$('target').value;$('preview').scrollIntoView({block:'nearest'})};
 const pad=x=>$(x).value.padStart(2,'0');
 $('entry').onsubmit=e=>{e.preventDefault();const action=e.submitter?.value||'draft';run(async()=>{
  const id=current.id||'L'+pad('level')+'-S'+pad('session')+'-'+$('kind').value+'00';
